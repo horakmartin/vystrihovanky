@@ -22,7 +22,7 @@ Stačí Windows – překládá se kompilátorem C#, který je součástí .NET 
 
 Samotest: `tests\Vystrihovanky.Test.exe --selftest <složka>` zapíše `log.txt` a snímky oken.
 
-Hotové podepsané sestavení je ke stažení v sekci [Releases](../../releases).
+Hotové sestavení je ke stažení v sekci [Releases](../../releases) (po zavedení podepisování přes SignPath podepsané).
 
 ## Spouštěč pro nepodepsané sestavení
 

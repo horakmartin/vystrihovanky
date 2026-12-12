@@ -6,7 +6,7 @@
 #   variable SIGNPATH_PROJECT_SLUG         – např. Vystrihovanky
 #   variable SIGNPATH_SIGNING_POLICY_SLUG  – např. release-signing
 #
-# Vydání: push značky v* (např. v1.0.0) založí GitHub Release s podepsaným exe.
+# Vydání: push značky v* (např. v1.0.0) založí GitHub Release; je-li zapnuté podepisování, s podepsaným exe.
 
 name: Build
 
@@ -60,9 +60,25 @@ jobs:
           path: signed/Vystrihovanky.exe
           if-no-files-found: error
 
+      - name: Připravit soubor k vydání
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          $signed = Test-Path signed/Vystrihovanky.exe
+          Copy-Item ($(if ($signed) { 'signed/Vystrihovanky.exe' } else { 'Vystrihovanky.exe' })) release/Vystrihovanky.exe
+          $note = if ($signed) { 'Soubor je digitálně podepsaný.' } else { 'Tato verze zatím není digitálně podepsaná (podepisování se teprve zavádí), Windows ji proto může zablokovat.' }
+          @"
+          Vystřihovánky – nástroj pro Windows na snímky obrazovky a jejich rychlé úpravy. Stačí stáhnout ``Vystrihovanky.exe`` a spustit, instalace není potřeba.
+
+          $note
+
+          **Code signing policy:** Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). Role týmu a prohlášení o soukromí: [README](https://github.com/horakmartin/vystrihovanky#code-signing-policy).
+          "@ | Set-Content release/notes.md -Encoding utf8
+
       - name: Vydat (GitHub Release)
-        if: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
         uses: softprops/action-gh-release@v2
         with:
-          files: signed/Vystrihovanky.exe
-          generate_release_notes: true
+          files: release/Vystrihovanky.exe
+          body_path: release/notes.md
