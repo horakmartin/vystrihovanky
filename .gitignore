@@ -1,0 +1,7 @@
+Vystrihovanky.ini
+Vystrihovanky.exe
+Vystrihovanky.lnk
+tests/*.exe
+*.pdb
+bin/
+obj/

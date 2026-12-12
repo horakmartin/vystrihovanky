@@ -1,0 +1,68 @@
+# Sestaví Vystrihovanky.exe a (je-li nastaveno) nechá ho podepsat přes SignPath.
+#
+# Podepisování se zapne, až budou v Settings → Secrets and variables → Actions:
+#   secret   SIGNPATH_API_TOKEN            – API token uživatele CI v SignPath
+#   variable SIGNPATH_ORGANIZATION_ID      – ID organizace v SignPath
+#   variable SIGNPATH_PROJECT_SLUG         – např. Vystrihovanky
+#   variable SIGNPATH_SIGNING_POLICY_SLUG  – např. release-signing
+#
+# Vydání: push značky v* (např. v1.0.0) založí GitHub Release s podepsaným exe.
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sestavit
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Nahrát nepodepsané sestavení
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vystrihovanky-unsigned
+          path: Vystrihovanky.exe
+          if-no-files-found: error
+
+      - name: Podepsat přes SignPath
+        if: ${{ github.event_name != 'pull_request' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+
+      - name: Nahrát podepsané sestavení
+        if: ${{ github.event_name != 'pull_request' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vystrihovanky-signed
+          path: signed/Vystrihovanky.exe
+          if-no-files-found: error
+
+      - name: Vydat (GitHub Release)
+        if: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          files: signed/Vystrihovanky.exe
+          generate_release_notes: true
